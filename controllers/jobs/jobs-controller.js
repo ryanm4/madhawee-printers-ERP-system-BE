@@ -68,6 +68,7 @@ function buildSequenceRegex(template) {
 
   return new RegExp(`^${before}(\\d+)${after}$`);
 }
+exports.buildSequenceRegex = buildSequenceRegex; // the MRN numbering reuses it
 
 function getNextJobSequence(connection, template, callback) {
   const likePattern = template.replace("####", "%").replace("YY", "__");
