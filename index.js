@@ -14,6 +14,7 @@ const jobsRouter = require("./routes/jobs/jobs-route");
 const dispatchRouter = require("./routes/dispatch/dispatch-route");
 const inventoryRouter = require("./routes/inventory/inventory-route");
 const mrnRouter = require("./routes/mrn/mrn-route");
+const roleRouter = require("./routes/roles/role-route");
 const authRouter = require("./routes/auth/auth-route");
 const { verifyToken } = require("./middleware/verify-token");
 const reportRouter = require("./routes/reports/report-routes");
@@ -77,6 +78,7 @@ app.use("/api/v1/reports", reportRouter);
 app.use("/api/v1/grn", grnRouter);
 app.use("/api/v1/issue-notes", issueNoteRouter);
 app.use("/api/v1/mrn", mrnRouter);
+app.use("/api/v1/roles", roleRouter);
 app.use("/api/v1/settings", settingsRouter);
 app.use("/api/v1/production-schedule", productionScheduleRouter);
 
