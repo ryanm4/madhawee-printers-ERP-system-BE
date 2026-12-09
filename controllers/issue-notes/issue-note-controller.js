@@ -117,6 +117,7 @@ exports.createIssueNoteWithItems = (req, res) => {
     collector_name,
     items,
     created_by,
+    mrn_id,
   } = req.body;
 
   if (!items || !Array.isArray(items) || items.length === 0) {
@@ -170,6 +171,25 @@ exports.createIssueNoteWithItems = (req, res) => {
         });
 
         const issueNoteId = noteResult.insertId;
+
+        // An MRN can be issued once: mark it ISSUED against this note
+        if (mrn_id) {
+          await new Promise((resolve, reject) => {
+            connection.query(
+              `UPDATE material_requisition_notes
+               SET status = 'ISSUED', issue_note_id = ?, updated_by = ?, updated_on = NOW()
+               WHERE id = ? AND status = 'PENDING'`,
+              [issueNoteId, created_by, mrn_id],
+              (err, result) => {
+                if (err) return reject(err);
+                if (result.affectedRows === 0) {
+                  return reject(new Error("This MRN has already been issued or no longer exists"));
+                }
+                resolve();
+              }
+            );
+          });
+        }
 
         // Process each item
         for (const item of items) {
@@ -517,6 +537,15 @@ exports.deleteIssueNoteWithItems = (req, res) => {
                 });
               }
             }
+
+            // Its MRN (if any) goes back to PENDING so it can be issued again
+            await new Promise((resolve, reject) => {
+              connection.query(
+                "UPDATE material_requisition_notes SET status = 'PENDING', issue_note_id = NULL, updated_on = NOW() WHERE issue_note_id = ?",
+                [id],
+                err => (err ? reject(err) : resolve())
+              );
+            });
 
             // 3️⃣ Delete items
             connection.query(
