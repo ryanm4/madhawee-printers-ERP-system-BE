@@ -2,6 +2,7 @@ const pool = require("../../sql-connection");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const { permissionsFor } = require("../roles/role-controller");
 
 exports.userRegistration = async (req, res, next) => {
     const { name, email, password, user_role, phone } = req.body;
@@ -70,12 +71,21 @@ exports.userLogin = (req, res, next) => {
             });
         }
 
+        // What the user's role allows travels in the token, so the app and the API read it without a lookup
+        let permissions;
+        try {
+            permissions = await permissionsFor(user.user_role);
+        } catch (permErr) {
+            return next(permErr);
+        }
+
         // 1. Create SHORT-LIVED access token (15 minutes)
         const accessToken = jwt.sign(
             {
                 user_id: user.id,
                 name: user.name,
                 user_role: user.user_role,
+                permissions,
             },
             process.env.JWT_SECRET,
             { expiresIn: process.env.JWT_EXPIRES_IN || "15m" }
@@ -113,6 +123,7 @@ exports.userLogin = (req, res, next) => {
                     user_id: user.id,
                     name: user.name,
                     user_role: user.user_role,
+                    permissions,
                 },
             });
         });
@@ -135,7 +146,7 @@ exports.refreshToken = (req, res) => {
         WHERE rt.token = ? AND rt.revoked = 0 AND rt.expires_at > NOW()
     `;
 
-    pool.query(query, [refreshToken], (err, results) => {
+    pool.query(query, [refreshToken], async (err, results) => {
         if (err) {
             console.error("Refresh token lookup error:", err);
             return res.status(500).json({ message: "Server error" });
@@ -150,12 +161,20 @@ exports.refreshToken = (req, res) => {
         // 2. Revoke the old refresh token (rotation)
         pool.query("UPDATE refresh_tokens SET revoked = 1 WHERE id = ?", [tokenRecord.id]);
 
-        // 3. Create new access token
+        // 3. Create new access token, with the role's current permissions (picks up role edits)
+        let permissions;
+        try {
+            permissions = await permissionsFor(tokenRecord.user_role);
+        } catch (permErr) {
+            console.error("Error reading role permissions:", permErr);
+            return res.status(500).json({ message: "Server error" });
+        }
         const accessToken = jwt.sign(
             {
                 user_id: tokenRecord.user_id,
                 name: tokenRecord.name,
                 user_role: tokenRecord.user_role,
+                permissions,
             },
             process.env.JWT_SECRET,
             { expiresIn: process.env.JWT_EXPIRES_IN || "15m" }
