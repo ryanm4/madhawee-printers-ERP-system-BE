@@ -1,5 +1,11 @@
 const pool = require('../../sql-connection');
 
+/** A filter as a list: accepts one value or many, drops blanks and "ALL"; null when nothing is left */
+const pick = (v) => {
+  const list = [].concat(v ?? []).map(String).filter((x) => x.trim() && x !== "ALL");
+  return list.length ? list : null;
+};
+
 // Helper to convert callback to promise
 const queryAsync = (sql, params) => {
   return new Promise((resolve, reject) => {
@@ -207,22 +213,22 @@ exports.generateReport = async (req, res) => {
       QUOTATION_WEEKLY: 'q.customer_id',
       QUOTATION_MONTHLY: 'q.customer_id',
     }[reportType];
-    if (filters.customer_id && customerColumn) {
-      query += ` AND ${customerColumn} = ?`;
-      params.push(filters.customer_id);
+    if (pick(filters.customer_id) && customerColumn) {
+      query += ` AND ${customerColumn} IN (?)`;
+      params.push(pick(filters.customer_id));
     }
 
     /* -------------------- SALESPERSON FILTER -------------------- */
-    if (filters.salesperson && baseAlias === 'q') {
-      query += ` AND q.marketing_person = ?`;
-      params.push(filters.salesperson);
+    if (pick(filters.salesperson) && baseAlias === 'q') {
+      query += ` AND q.marketing_person IN (?)`;
+      params.push(pick(filters.salesperson));
     }
 
     /* -------------------- PRODUCT TYPE FILTER -------------------- */
-    if (filters.product_type) {
+    if (pick(filters.product_type)) {
       if (reportType === 'JOB_PRODUCTION') {
-        query += ` AND j.product_type = ?`;
-        params.push(filters.product_type);
+        query += ` AND j.product_type IN (?)`;
+        params.push(pick(filters.product_type));
       }
     }
 /* -------------------- STATUS FILTER -------------------- */

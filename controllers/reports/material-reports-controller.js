@@ -1,5 +1,11 @@
 const pool = require('../../sql-connection');
 
+/** A filter as a list: accepts one value or many, drops blanks and "ALL"; null when nothing is left */
+const pick = (v) => {
+  const list = [].concat(v ?? []).map(String).filter((x) => x.trim() && x !== "ALL");
+  return list.length ? list : null;
+};
+
 exports.generateInventoryReport = async (req, res) => {
   try {
     const { report_type, from_date, to_date, item_category, item_sub_category, supplier_name, item_id, job_id } = req.body;
@@ -23,13 +29,13 @@ exports.generateInventoryReport = async (req, res) => {
         let currentStockWhere = "WHERE 1=1";
         // Stock on hand as at the "to" date: everything received up to then, less everything issued up to then
         params = [to_date, to_date];
-        if (item_category && item_category !== "ALL") {
-          currentStockWhere += " AND mi.item_category = ?";
-          params.push(item_category);
+        if (pick(item_category)) {
+          currentStockWhere += " AND mi.item_category IN (?)";
+          params.push(pick(item_category));
         }
-        if (item_sub_category && item_sub_category !== "ALL") {
-          currentStockWhere += " AND mi.item_sub_category = ?";
-          params.push(item_sub_category);
+        if (pick(item_sub_category)) {
+          currentStockWhere += " AND mi.item_sub_category IN (?)";
+          params.push(pick(item_sub_category));
         }
 
         query = `
@@ -75,13 +81,13 @@ exports.generateInventoryReport = async (req, res) => {
        */
       case "STOCK_VALUE":
         let stockWhereClause = "WHERE 1=1";
-        if (item_category && item_category !== "ALL") {
-          stockWhereClause += " AND item_category = ?";
-          params.push(item_category);
+        if (pick(item_category)) {
+          stockWhereClause += " AND item_category IN (?)";
+          params.push(pick(item_category));
         }
-        if (item_sub_category && item_sub_category !== "ALL") {
-          stockWhereClause += " AND item_sub_category = ?";
-          params.push(item_sub_category);
+        if (pick(item_sub_category)) {
+          stockWhereClause += " AND item_sub_category IN (?)";
+          params.push(pick(item_sub_category));
         }
 
         query = `
@@ -109,13 +115,13 @@ exports.generateInventoryReport = async (req, res) => {
       case "STOCK_AGING":
         let agingWhere = "WHERE 1=1";
         params = [];
-        if (item_category && item_category !== "ALL") {
-          agingWhere += " AND mi.item_category = ?";
-          params.push(item_category);
+        if (pick(item_category)) {
+          agingWhere += " AND mi.item_category IN (?)";
+          params.push(pick(item_category));
         }
-        if (item_sub_category && item_sub_category !== "ALL") {
-          agingWhere += " AND mi.item_sub_category = ?";
-          params.push(item_sub_category);
+        if (pick(item_sub_category)) {
+          agingWhere += " AND mi.item_sub_category IN (?)";
+          params.push(pick(item_sub_category));
         }
 
         query = `
@@ -214,13 +220,13 @@ exports.generateInventoryReport = async (req, res) => {
       case "LOW_STOCK":
         let lowStockWhere = "WHERE 1=1";
         params = [];
-        if (item_category && item_category !== "ALL") {
-          lowStockWhere += " AND mi.item_category = ?";
-          params.push(item_category);
+        if (pick(item_category)) {
+          lowStockWhere += " AND mi.item_category IN (?)";
+          params.push(pick(item_category));
         }
-        if (item_sub_category && item_sub_category !== "ALL") {
-          lowStockWhere += " AND mi.item_sub_category = ?";
-          params.push(item_sub_category);
+        if (pick(item_sub_category)) {
+          lowStockWhere += " AND mi.item_sub_category IN (?)";
+          params.push(pick(item_sub_category));
         }
 
         query = `
@@ -249,17 +255,17 @@ exports.generateInventoryReport = async (req, res) => {
       case "GRN_REPORT":
         let grnWhereClause = "WHERE DATE(grn.received_date) BETWEEN ? AND ?";
         params = [from_date, to_date];
-        if (supplier_name && supplier_name !== "ALL") {
-          grnWhereClause += " AND grn.supplier_name = ?";
-          params.push(supplier_name);
+        if (pick(supplier_name)) {
+          grnWhereClause += " AND grn.supplier_name IN (?)";
+          params.push(pick(supplier_name));
         }
-        if (item_category && item_category !== "ALL") {
-          grnWhereClause += " AND mi.item_category = ?";
-          params.push(item_category);
+        if (pick(item_category)) {
+          grnWhereClause += " AND mi.item_category IN (?)";
+          params.push(pick(item_category));
         }
-        if (item_sub_category && item_sub_category !== "ALL") {
-          grnWhereClause += " AND mi.item_sub_category = ?";
-          params.push(item_sub_category);
+        if (pick(item_sub_category)) {
+          grnWhereClause += " AND mi.item_sub_category IN (?)";
+          params.push(pick(item_sub_category));
         }
 
         query = `
@@ -315,17 +321,17 @@ exports.generateInventoryReport = async (req, res) => {
         let matSummaryWhere = "WHERE DATE(in_h.date) BETWEEN ? AND ?";
         params = [from_date, to_date];
 
-        if (item_id && item_id !== "ALL") {
-          matSummaryWhere += " AND mi.item_id = ?";
-          params.push(item_id);
+        if (pick(item_id)) {
+          matSummaryWhere += " AND mi.item_id IN (?)";
+          params.push(pick(item_id));
         }
-        if (item_category && item_category !== "ALL") {
-          matSummaryWhere += " AND mi.item_category = ?";
-          params.push(item_category);
+        if (pick(item_category)) {
+          matSummaryWhere += " AND mi.item_category IN (?)";
+          params.push(pick(item_category));
         }
-        if (item_sub_category && item_sub_category !== "ALL") {
-          matSummaryWhere += " AND mi.item_sub_category = ?";
-          params.push(item_sub_category);
+        if (pick(item_sub_category)) {
+          matSummaryWhere += " AND mi.item_sub_category IN (?)";
+          params.push(pick(item_sub_category));
         }
 
         query = `
@@ -369,17 +375,17 @@ exports.generateInventoryReport = async (req, res) => {
         let matByJobWhere = "WHERE DATE(in_h.date) BETWEEN ? AND ?";
         params = [from_date, to_date];
 
-        if (job_id && job_id !== "ALL") {
-          matByJobWhere += " AND in_h.job_id = ?";
-          params.push(job_id);
+        if (pick(job_id)) {
+          matByJobWhere += " AND in_h.job_id IN (?)";
+          params.push(pick(job_id));
         }
-        if (item_category && item_category !== "ALL") {
-          matByJobWhere += " AND mi.item_category = ?";
-          params.push(item_category);
+        if (pick(item_category)) {
+          matByJobWhere += " AND mi.item_category IN (?)";
+          params.push(pick(item_category));
         }
-        if (item_sub_category && item_sub_category !== "ALL") {
-          matByJobWhere += " AND mi.item_sub_category = ?";
-          params.push(item_sub_category);
+        if (pick(item_sub_category)) {
+          matByJobWhere += " AND mi.item_sub_category IN (?)";
+          params.push(pick(item_sub_category));
         }
 
         query = `
