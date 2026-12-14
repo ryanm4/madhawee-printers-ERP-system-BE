@@ -1,5 +1,11 @@
 const pool = require("../../sql-connection");
 
+/** A filter as a list: accepts one value or many, drops blanks and "ALL"; null when nothing is left */
+const pick = (v) => {
+  const list = [].concat(v ?? []).map(String).filter((x) => x.trim() && x !== "ALL");
+  return list.length ? list : null;
+};
+
 /**
  * Job Delivery Summary: each job's ordered quantity against everything dispatched for it so far,
  * for jobs opened in the date range that are not completed yet. Rows come sorted by customer so
@@ -14,13 +20,13 @@ exports.getJobDeliverySummary = async (req, res) => {
     return res.status(400).json({ message: "fromDate and toDate are required" });
   }
 
-  // Completed jobs are fully delivered, so only the ones still open are listed
-  const conditions = ["j.job_open_date BETWEEN ? AND ?", "(j.status IS NULL OR UPPER(TRIM(j.status)) <> 'COMPLETED')"];
+  // Completed jobs are fully delivered and cancelled ones never will be, so only open jobs are listed
+  const conditions = ["j.job_open_date BETWEEN ? AND ?", "(j.status IS NULL OR UPPER(TRIM(j.status)) NOT IN ('COMPLETED', 'CANCELLED'))"];
   const params = [fromDate, toDate];
 
-  if (customer_id) {
-    conditions.push("j.customer_id = ?");
-    params.push(String(customer_id));
+  if (pick(customer_id)) {
+    conditions.push("j.customer_id IN (?)");
+    params.push(pick(customer_id));
   }
   if (job_name && String(job_name).trim()) {
     conditions.push("j.job_name LIKE ?");
