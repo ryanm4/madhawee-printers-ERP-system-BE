@@ -2,14 +2,15 @@ const pool = require("../../sql-connection");
 
 /**
  * Purchase orders are approved as soon as they are entered, and complete themselves:
- * an order with at least one job, every one of them COMPLETED, is COMPLETED; any other order is APPROVED.
+ * an order with at least one live job, every live one COMPLETED, is COMPLETED; any other order is APPROVED.
+ * Cancelled jobs don't count.
  * Only rows whose status actually changes are touched.
  */
 const syncQuery = (oneOrder) => `
   UPDATE purchase_orders po
   LEFT JOIN (
     SELECT po_id,
-           COUNT(*) AS total,
+           SUM(UPPER(TRIM(COALESCE(status, ''))) <> 'CANCELLED') AS total,
            SUM(UPPER(TRIM(COALESCE(status, ''))) = 'COMPLETED') AS done
     FROM jobs
     ${oneOrder ? "WHERE po_id = ?" : "WHERE po_id IS NOT NULL"}

@@ -5,6 +5,22 @@ const {
   syncAllPurchaseOrderStatuses,
 } = require("../purchase-orders/po-status");
 
+const norm = (s) => String(s || "").trim().toUpperCase();
+
+/**
+ * Why a job can't go from its saved status to `next`, or null when it can.
+ * A job can be cancelled only before production starts, and a cancelled job stays cancelled.
+ */
+const statusChangeError = async (jobId, next) => {
+  const [[job]] = await pool.promise().query("SELECT status FROM jobs WHERE job_id = ?", [jobId]);
+  if (!job) return { code: 404, message: "Job not found" };
+  const current = norm(job.status);
+  if (current === "CANCELLED") return { code: 409, message: "This job was cancelled and can't be changed" };
+  if (norm(next) === "CANCELLED" && current !== "CREATED")
+    return { code: 409, message: "Production has started on this job, so it can't be cancelled" };
+  return null;
+};
+
 // Used when the document_number_formats table is missing or has no row for a type
 const JOB_NUMBER_TEMPLATES = {
   TIEP: "MPL/####/YY/TIEP",
@@ -513,11 +529,18 @@ exports.createJob = (req, res, next) => {
   });
 };
 
-exports.updateJob = (req, res, next) => {
+exports.updateJob = async (req, res, next) => {
   const jobId = req.params.jobId;
 
   if (!req.body)
     return res.status(400).json({ message: "Request body missing" });
+
+  try {
+    const blocked = await statusChangeError(jobId, req.body.status);
+    if (blocked) return res.status(blocked.code).json({ message: blocked.message });
+  } catch (err) {
+    return next(err);
+  }
 
   const {
     job_name = null,
@@ -941,7 +964,7 @@ exports.getJobById = (req, res, next) => {
   );
 };
 
-exports.updateJobStatus = (req, res) => {
+exports.updateJobStatus = async (req, res) => {
   const { jobId } = req.params;
   const { status, updated_by } = req.body;
 
@@ -951,6 +974,13 @@ exports.updateJobStatus = (req, res) => {
 
   if (!status) {
     return res.status(400).json({ message: "status is required" });
+  }
+
+  try {
+    const blocked = await statusChangeError(jobId, status);
+    if (blocked) return res.status(blocked.code).json({ message: blocked.message });
+  } catch (err) {
+    return res.status(500).json({ message: "Database error" });
   }
 
   const query = `
