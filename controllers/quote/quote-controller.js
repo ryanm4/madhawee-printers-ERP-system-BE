@@ -9,6 +9,12 @@ const bankChoice = (body) => ({
   bank_account_id: Number(body.bank_account_id) > 0 ? Number(body.bank_account_id) : null,
 });
 
+/** The quote date from a request (kept in created_on), or null when it wasn't sent or isn't a date */
+const quoteDate = (body) => {
+  const date = new Date(body.created_on || NaN);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
 exports.getAllQuotes = (req, res, next) => {
   const query = `
   SELECT 
@@ -215,7 +221,7 @@ exports.createQuote = (req, res, next) => {
     updated_by,
     status
   )
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NULL, ?, ?)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, NOW()), ?, NULL, ?, ?)
 `;
       const bank = bankChoice(req.body);
       const quoteValues = [
@@ -234,6 +240,7 @@ exports.createQuote = (req, res, next) => {
         notes,
         bank.bank_details || "NONE",
         bank.bank_account_id,
+        quoteDate(req.body),
         created_by,
         updated_by,
         status,
@@ -360,6 +367,7 @@ exports.updateQuote = (req, res, next) => {
     marketing_person = ?,
     notes = ?,
     ${sendsBank ? "bank_details = ?, bank_account_id = ?," : ""}
+    created_on = COALESCE(?, created_on),
     updated_on = NOW(),
     updated_by = ?,
     status = ?
@@ -381,6 +389,7 @@ exports.updateQuote = (req, res, next) => {
         marketing_person,
         notes,
         ...(sendsBank ? [bank.bank_details || "NONE", bank.bank_account_id] : []),
+        quoteDate(req.body),
         updated_by,
         status,
         quoteId,
